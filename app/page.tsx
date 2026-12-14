@@ -1,5 +1,5 @@
 /** * Invoice Generator
- * Version: 2608111700
+ * Version: 2612141500
  */
 'use client';
 
@@ -109,7 +109,10 @@ export default function InvoiceGenerator() {
     name: "Chaitawat Poovaviranon",
     bsb: "063-607",
     account: "1085 5707",
-    abn: "38 496 177 905"
+    abn: "38 496 177 905",
+    method: "bank" as "bank" | "payid",
+    payId: "0401 069 095",
+    reference: ""
   });
 
   // Square lookup state
@@ -397,7 +400,7 @@ export default function InvoiceGenerator() {
       <div className="max-w-4xl mx-auto mb-6 bg-white rounded-lg shadow p-6 relative no-print">
         <div className="flex justify-between items-start mb-4">
           <h1 className="text-2xl font-bold text-gray-800">Invoice Generator</h1>
-          <span className="text-[10px] text-gray-400 font-mono mt-2 tracking-wider uppercase">2608111700</span>
+          <span className="text-[10px] text-gray-400 font-mono mt-2 tracking-wider uppercase">2612141500</span>
         </div>
 
         {/* Template Selector */}
@@ -447,19 +450,39 @@ export default function InvoiceGenerator() {
 
               {/* Bank Details Customization */}
               <div className="md:col-span-2 pt-4 border-t border-gray-100 mt-2">
-                 <label className="text-xs font-bold text-purple-600 uppercase flex items-center gap-1 mb-3"><Landmark className="w-3 h-3"/> Custom Bank Details</label>
+                 <label className="text-xs font-bold text-purple-600 uppercase flex items-center gap-1 mb-3"><Landmark className="w-3 h-3"/> Payment Details</label>
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold text-gray-400 uppercase">Bank Account Name</label>
+                      <label className="text-[10px] font-bold text-gray-400 uppercase">Payment Method</label>
+                      <select id="payment-method" value={bankDetails.method} onChange={(e) => setBankDetails({...bankDetails, method: e.target.value as "bank" | "payid"})} className="w-full p-2 border rounded text-sm outline-none focus:border-purple-400 bg-white">
+                        <option value="bank">Bank transfer (BSB + account)</option>
+                        <option value="payid">PayID</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-bold text-gray-400 uppercase">Account Name</label>
                       <input value={bankDetails.name} onChange={(e) => setBankDetails({...bankDetails, name: e.target.value})} className="w-full p-2 border rounded text-sm outline-none focus:border-purple-400" />
                     </div>
+                    {bankDetails.method === "payid" ? (
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-bold text-gray-400 uppercase">PayID</label>
+                        <input value={bankDetails.payId} onChange={(e) => setBankDetails({...bankDetails, payId: e.target.value})} className="w-full p-2 border rounded text-sm outline-none focus:border-purple-400" />
+                      </div>
+                    ) : (
+                      <>
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-bold text-gray-400 uppercase">BSB</label>
+                          <input value={bankDetails.bsb} onChange={(e) => setBankDetails({...bankDetails, bsb: e.target.value})} className="w-full p-2 border rounded text-sm outline-none focus:border-purple-400" />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-bold text-gray-400 uppercase">Account Number</label>
+                          <input value={bankDetails.account} onChange={(e) => setBankDetails({...bankDetails, account: e.target.value})} className="w-full p-2 border rounded text-sm outline-none focus:border-purple-400" />
+                        </div>
+                      </>
+                    )}
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold text-gray-400 uppercase">BSB</label>
-                      <input value={bankDetails.bsb} onChange={(e) => setBankDetails({...bankDetails, bsb: e.target.value})} className="w-full p-2 border rounded text-sm outline-none focus:border-purple-400" />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-bold text-gray-400 uppercase">Account Number</label>
-                      <input value={bankDetails.account} onChange={(e) => setBankDetails({...bankDetails, account: e.target.value})} className="w-full p-2 border rounded text-sm outline-none focus:border-purple-400" />
+                      <label className="text-[10px] font-bold text-gray-400 uppercase">Payment Reference (optional)</label>
+                      <input value={bankDetails.reference} onChange={(e) => setBankDetails({...bankDetails, reference: e.target.value})} placeholder="e.g. customer name" className="w-full p-2 border rounded text-sm outline-none focus:border-purple-400" />
                     </div>
                     <div className="space-y-1">
                       <label className="text-[10px] font-bold text-gray-400 uppercase">ABN</label>
@@ -706,15 +729,22 @@ export default function InvoiceGenerator() {
           <div className="bg-footer text-white p-12 mt-auto text-xs">
             <div className="flex justify-between items-end">
               <div className="space-y-4">
-                <h3 className="text-gray-400 uppercase mb-4 tracking-wider">Bank Details</h3>
+                <h3 className="text-gray-400 uppercase mb-4 tracking-wider">{bankDetails.method === "payid" ? "Payment Details" : "Bank Details"}</h3>
                 <div className="leading-relaxed">
                   <p className="font-bold text-sm mb-1">{bankDetails.name}</p>
-                  <p className="text-gray-300">BSB: {bankDetails.bsb}</p>
-                  <p className="text-gray-300">Account: {bankDetails.account}</p>
+                  {bankDetails.method === "payid" ? (
+                    <p className="text-gray-300">PayID: {bankDetails.payId}</p>
+                  ) : (
+                    <>
+                      <p className="text-gray-300">BSB: {bankDetails.bsb}</p>
+                      <p className="text-gray-300">Account: {bankDetails.account}</p>
+                    </>
+                  )}
+                  {bankDetails.reference && <p className="text-gray-300">Reference: {bankDetails.reference}</p>}
                   <p className="text-gray-300">ABN: {bankDetails.abn}</p>
                 </div>
               </div>
-              <div className="pdf-hide no-print text-gray-500 font-mono text-[9px] uppercase">VER: 2608111700</div>
+              <div className="pdf-hide no-print text-gray-500 font-mono text-[9px] uppercase">VER: 2612141500</div>
             </div>
           </div>
         </div>
