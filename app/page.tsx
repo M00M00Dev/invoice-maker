@@ -1,9 +1,9 @@
 /** * Invoice Generator
- * Version: 2612141500
+ * Version: 2612141530
  */
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { Trash2, Plus, Upload, Users, Printer, Edit3, Landmark, Search, Send, Rows, X } from 'lucide-react';
 import { toJpeg } from 'html-to-image';
 import jsPDF from 'jspdf';
@@ -197,6 +197,38 @@ export default function InvoiceGenerator() {
   const renderRows: InvoiceItem[] = consolidate
     ? [{ id: -1, description: 'Chargeback', date: '', reference: '', amount: totalGross }]
     : items;
+
+  // Auto-fit: the preview is a fixed A4 page and the PDF is a snapshot of it,
+  // so anything past the bottom (e.g. the payment details) gets cut off.
+  // Step the table through denser layouts until the page fits; reset to the
+  // roomiest layout whenever the content changes.
+  const MAX_DENSITY = 3;
+  const [density, setDensity] = useState(0);
+  const [pageOverflow, setPageOverflow] = useState(false);
+  const fitKeyRef = useRef('');
+  const fitKey = JSON.stringify([
+    renderRows.map(r => [r.description, r.date]),
+    subject, currentCustomer.nameLine1, currentCustomer.nameLine2,
+    currentCustomer.addressLine1, currentCustomer.addressLine2, bankDetails,
+  ]);
+  useLayoutEffect(() => {
+    const el = invoiceRef2.current;
+    if (!el) return;
+    if (fitKeyRef.current !== fitKey) {
+      fitKeyRef.current = fitKey;
+      if (density !== 0) { setDensity(0); return; }
+    }
+    const over = el.scrollHeight > el.clientHeight + 1;
+    if (over && density < MAX_DENSITY) setDensity(density + 1);
+    else setPageOverflow(over);
+  }, [fitKey, density]);
+  const cellPad = ['py-4', 'py-2', 'py-1', 'py-0.5'][density];
+  const cellText = density >= 2 ? 'text-xs' : 'text-sm';
+  const blockGap = density >= 3 ? 'mb-6' : 'mb-12';
+  const subjectGap = density >= 3 ? 'mb-4' : 'mb-10';
+  const descWidth = density >= 2 ? 'w-1/2' : 'w-2/5';
+  const pagePad = density >= 3 ? 'p-8' : 'p-12';
+  const logoBox = density >= 3 ? 'h-16' : 'h-24';
 
   const addNewItem = () => {
     const newItem: InvoiceItem = {
@@ -400,7 +432,7 @@ export default function InvoiceGenerator() {
       <div className="max-w-4xl mx-auto mb-6 bg-white rounded-lg shadow p-6 relative no-print">
         <div className="flex justify-between items-start mb-4">
           <h1 className="text-2xl font-bold text-gray-800">Invoice Generator</h1>
-          <span className="text-[10px] text-gray-400 font-mono mt-2 tracking-wider uppercase">2612141500</span>
+          <span className="text-[10px] text-gray-400 font-mono mt-2 tracking-wider uppercase">2612141530</span>
         </div>
 
         {/* Template Selector */}
@@ -573,6 +605,9 @@ export default function InvoiceGenerator() {
 
         <div className="space-y-3">
           <h2 className="font-semibold text-gray-700">Line Items Editor</h2>
+          {pageOverflow && (
+            <p className="text-xs text-red-600 font-medium">Too many lines to fit on one page: the bottom of the invoice will be cut off. Tick Consolidate, shorten descriptions, or split into two invoices.</p>
+          )}
           {items.map((item, index) => (
             <div key={item.id} className="flex flex-col md:flex-row gap-3 items-start md:items-center bg-gray-50 p-3 rounded border border-gray-200">
               <span className="text-gray-400 font-mono text-sm w-6">{index + 1}.</span>
@@ -634,10 +669,10 @@ export default function InvoiceGenerator() {
       {/* Invoice Template (Preview) */}
       <div className="flex justify-center overflow-auto pb-10">
         <div id="invoice-preview" ref={invoiceRef2} className="bg-white shadow-2xl w-[210mm] h-[297mm] relative text-gray-800 flex flex-col justify-between shrink-0">
-          <div className="p-12 pb-0">
-            <div className="flex justify-between items-start mb-12">
+          <div className={`${pagePad} pb-0`}>
+            <div className={`flex justify-between items-start ${blockGap}`}>
               <div><h1 className="text-5xl font-bold text-dark tracking-tight">Invoice</h1></div>
-              <div className="w-48 h-24 flex items-center justify-end cursor-pointer group relative" onClick={() => logoInputRef.current?.click()}>
+              <div className={`w-48 ${logoBox} flex items-center justify-end cursor-pointer group relative`} onClick={() => logoInputRef.current?.click()}>
                 <input type="file" ref={logoInputRef} className="hidden" accept="image/*" onChange={handleLogoUpload}/>
                 {logoSrc ? (
                   <img src={logoSrc} alt="Logo" className="max-h-full max-w-full object-contain" />
@@ -649,7 +684,7 @@ export default function InvoiceGenerator() {
               </div>
             </div>
 
-            <div className="flex justify-between mb-12">
+            <div className={`flex justify-between ${blockGap}`}>
               <div className="flex gap-16">
                 <div>
                   <h3 className="text-label text-xs uppercase font-medium mb-1">From:</h3>
@@ -679,7 +714,7 @@ export default function InvoiceGenerator() {
               </div>
             </div>
 
-            <div className="mb-10 flex gap-2 items-center">
+            <div className={`${subjectGap} flex gap-2 items-center`}>
               <span className="text-label text-sm uppercase">Subject:</span>
               <span className="font-bold text-dark text-lg">
                 {subject}
@@ -690,7 +725,7 @@ export default function InvoiceGenerator() {
               <table className="w-full text-left">
                 <thead>
                   <tr>
-                    <th className="pb-4 text-xs font-normal text-label uppercase w-2/5">Description</th>
+                    <th className={`pb-4 text-xs font-normal text-label uppercase ${descWidth}`}>Description</th>
                     <th className="pb-4 text-xs font-normal text-label uppercase text-center">Qty</th>
                     <th className="pb-4 text-xs font-normal text-label uppercase text-right">Price</th>
                     <th className="pb-4 text-xs font-normal text-label uppercase text-right">GST</th>
@@ -705,12 +740,14 @@ export default function InvoiceGenerator() {
                     const itemNet = itemAmount - itemGST;
                     return (
                       <tr key={item.id}>
-                        <td className="py-4 text-sm font-bold text-dark pr-4 border-b border-gray-100">{item.description} {item.date && <div className="font-normal text-xs text-gray-400 mt-1">{item.date}</div>}</td>
-                        <td className="py-4 text-sm text-center text-dark border-b border-gray-100">1</td>
-                        <td className="py-4 text-sm text-right text-dark font-medium border-b border-gray-100">{formatCurrency(itemAmount)}</td>
-                        <td className="py-4 text-sm text-right text-dark font-medium border-b border-gray-100">{formatCurrency(itemGST)}</td>
-                        <td className="py-4 text-sm text-right text-dark font-medium border-b border-gray-100">{formatCurrency(itemNet)}</td>
-                        <td className="py-4 text-sm text-right text-dark font-bold border-b border-gray-100">{formatCurrency(itemAmount)}</td>
+                        <td className={`${cellPad} ${cellText} font-bold text-dark pr-4 border-b border-gray-100`}>{item.description} {item.date && (density >= 2
+                          ? <span className="font-normal text-gray-400 ml-1">· {item.date}</span>
+                          : <div className="font-normal text-xs text-gray-400 mt-1">{item.date}</div>)}</td>
+                        <td className={`${cellPad} ${cellText} text-center text-dark border-b border-gray-100`}>1</td>
+                        <td className={`${cellPad} ${cellText} text-right text-dark font-medium border-b border-gray-100`}>{formatCurrency(itemAmount)}</td>
+                        <td className={`${cellPad} ${cellText} text-right text-dark font-medium border-b border-gray-100`}>{formatCurrency(itemGST)}</td>
+                        <td className={`${cellPad} ${cellText} text-right text-dark font-medium border-b border-gray-100`}>{formatCurrency(itemNet)}</td>
+                        <td className={`${cellPad} ${cellText} text-right text-dark font-bold border-b border-gray-100`}>{formatCurrency(itemAmount)}</td>
                       </tr>
                     );
                   })}
@@ -726,7 +763,7 @@ export default function InvoiceGenerator() {
             </div>
           </div>
 
-          <div className="bg-footer text-white p-12 mt-auto text-xs">
+          <div className={`bg-footer text-white ${pagePad} mt-auto text-xs`}>
             <div className="flex justify-between items-end">
               <div className="space-y-4">
                 <h3 className="text-gray-400 uppercase mb-4 tracking-wider">{bankDetails.method === "payid" ? "Payment Details" : "Bank Details"}</h3>
@@ -744,7 +781,7 @@ export default function InvoiceGenerator() {
                   <p className="text-gray-300">ABN: {bankDetails.abn}</p>
                 </div>
               </div>
-              <div className="pdf-hide no-print text-gray-500 font-mono text-[9px] uppercase">VER: 2612141500</div>
+              <div className="pdf-hide no-print text-gray-500 font-mono text-[9px] uppercase">VER: 2612141530</div>
             </div>
           </div>
         </div>
